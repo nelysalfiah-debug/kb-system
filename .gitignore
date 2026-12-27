@@ -28,3 +28,6 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Data register pasien (jangan unggah ke GitHub)
+/database/data/register_anonim.csv

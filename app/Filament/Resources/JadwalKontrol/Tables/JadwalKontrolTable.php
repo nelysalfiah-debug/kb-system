@@ -38,7 +38,6 @@ class JadwalKontrolTable
                         static::lewatJadwal($record) => 'danger',
                         default => 'info',
                     }),
-                TextColumn::make('pengingat_dikirim')->label('Diingatkan')->dateTime('d M H:i')->placeholder('Belum'),
             ])
             ->defaultSort('tanggal_jadwal')
             ->filters([
@@ -62,13 +61,6 @@ class JadwalKontrolTable
                         ->whereBetween('tanggal_jadwal', [today(), today()->addDays(7)])),
             ])
             ->recordActions([
-                Action::make('terkirim')
-                    ->label('Tandai sudah diingatkan')
-                    ->icon('heroicon-o-check')
-                    ->requiresConfirmation()
-                    ->modalDescription('Catat bahwa peserta sudah diingatkan, misalnya lewat telepon atau SMS.')
-                    ->action(fn (JadwalKontrol $record) => $record->update(['pengingat_dikirim' => now()]))
-                    ->visible(fn (JadwalKontrol $record) => $record->status === JadwalKontrol::STATUS_MENUNGGU),
                 Action::make('batal')
                     ->label('Batalkan')
                     ->icon('heroicon-o-x-mark')

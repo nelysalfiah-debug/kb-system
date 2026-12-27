@@ -15,7 +15,7 @@ class UserSeeder extends Seeder
     {
         $akun = [
             ['name' => 'Asisten Bidan', 'email' => 'admin@kb.test',  'role' => User::ROLE_ADMIN],
-            ['name' => 'Bidan Eny',     'email' => 'bidan@kb.test',  'role' => User::ROLE_BIDAN, 'nip' => null],
+            ['name' => 'Bidan Eni',     'email' => 'bidan@kb.test',  'role' => User::ROLE_BIDAN, 'nip' => null],
             ['name' => 'Pasien Contoh', 'email' => 'pasien@kb.test', 'role' => User::ROLE_PASIEN],
         ];
 

@@ -22,7 +22,7 @@ class StatistikKbWidget extends StatsOverviewWidget
                 ->description(now()->translatedFormat('F Y')),
             Stat::make('Jadwal 7 hari ke depan', (clone $menunggu)
                 ->whereBetween('tanggal_jadwal', [today(), today()->addDays(7)])->count())
-                ->description('Perlu diingatkan')
+                ->description('Menunggu kedatangan')
                 ->color('info'),
             Stat::make('Lewat jadwal', (clone $menunggu)->whereDate('tanggal_jadwal', '<', today())->count())
                 ->description('Belum datang')

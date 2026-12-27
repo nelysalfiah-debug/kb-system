@@ -9,9 +9,9 @@ class PengaturanPraktikSeeder extends Seeder
 {
     public function run(): void
     {
-        PengaturanPraktik::firstOrCreate(
-            ['nama_praktik' => 'Praktik Bidan Eny'],
-            ['kota' => 'Pangkalan Kerinci']
-        );
+        // Hanya diisi jika belum ada, agar isian dari panel tidak tergandakan.
+        if (! PengaturanPraktik::exists()) {
+            PengaturanPraktik::create(['nama_praktik' => 'Praktik Bidan Eni', 'kota' => 'Pangkalan Kerinci']);
+        }
     }
 }

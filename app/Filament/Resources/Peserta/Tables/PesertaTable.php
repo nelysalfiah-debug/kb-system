@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Peserta\Tables;
 use App\Filament\Resources\Peserta\RelationManagers\DokumenRelationManager;
 use App\Filament\Resources\Peserta\RelationManagers\KunjunganRelationManager;
 use App\Models\Peserta;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -35,6 +36,11 @@ class PesertaTable
             ])
             ->recordActions([
                 EditAction::make(),
+                Action::make('cetak_riwayat')
+                    ->label('Cetak riwayat')
+                    ->icon('heroicon-o-printer')
+                    ->url(fn (Peserta $record) => route('cetak.riwayat', $record))
+                    ->openUrlInNewTab(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

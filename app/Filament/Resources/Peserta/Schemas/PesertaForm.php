@@ -46,7 +46,24 @@ class PesertaForm
                         ->required()
                         ->maxLength(20)
                         ->unique(ignoreRecord: true)
-                        ->default(fn () => 'KB-'.str_pad((string) ((Peserta::withTrashed()->max('id') ?? 0) + 1), 3, '0', STR_PAD_LEFT)),
+                        ->default(function () {
+                            $nomorTerakhir = Peserta::withTrashed()
+                                ->pluck('kode_peserta')
+                                ->map(function ($kode) {
+                                    return preg_match('/^KB-(\d+)$/', $kode, $matches)
+                                        ? (int) $matches[1]
+                                        : 0;
+                                })
+                                ->max() ?? 0;
+
+                            return 'KB-' . str_pad(
+                                (string) ($nomorTerakhir + 1),
+                                3,
+                                '0',
+                                STR_PAD_LEFT
+                            );
+                        }),
+
                     TextInput::make('nama')->label('Nama peserta')->required()->maxLength(100),
                     TextInput::make('nama_suami')->label('Nama suami')->maxLength(100),
                     TextInput::make('nik')
@@ -56,13 +73,14 @@ class PesertaForm
                         ->helperText('Boleh dikosongkan. Disimpan terenkripsi.'),
                     DatePicker::make('tanggal_lahir')->label('Tanggal lahir')->maxDate(now()),
                     TextInput::make('no_hp')->label('No. HP')->tel()->maxLength(20),
-                    TextInput::make('alamat')->label('Alamat')->required()->maxLength(255)->columnSpanFull(),
+                    TextInput::make('alamat')->label('Alamat')->required()->maxLength(255),
                     TextInput::make('wilayah')
                         ->label('Wilayah')
                         ->datalist(['Tanjung Raya', 'Batin Lalang'])
                         ->maxLength(50)
                         ->helperText('Dipakai untuk laporan dan analisis.'),
                 ]),
+
             Section::make('Data sosial (sesuai Kartu Status Peserta KB)')
                 ->columnSpanFull()
                 ->columns(2)
@@ -82,6 +100,7 @@ class PesertaForm
                     TextInput::make('umur_anak_terakhir_tahun')->label('Umur anak terakhir (tahun)')->numeric()->minValue(0)->maxValue(60),
                     TextInput::make('umur_anak_terakhir_bulan')->label('Umur anak terakhir (bulan)')->numeric()->minValue(0)->maxValue(11),
                 ]),
+
             Section::make('Akun aplikasi Android')
                 ->columnSpanFull()
                 ->collapsible()

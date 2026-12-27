@@ -8,7 +8,7 @@ use Illuminate\Database\Seeder;
 class MetodeKbSeeder extends Seeder
 {
     /**
-     * Interval suntik diambil dari buku register Praktik Bidan Eny
+     * Interval suntik diambil dari buku register Praktik Bidan Eni
      * (rata-rata jarak tanggal kembali: Cyclo 29, Gestin 58, Depo 86 hari).
      * Sesuaikan dengan kebiasaan bidan. Interval Pil, Implant, dan IUD sengaja
      * dikosongkan karena tidak punya jadwal ulang tetap di buku register.
