@@ -30,4 +30,4 @@ Homestead.yaml
 Thumbs.db
 
 # Data register pasien (jangan unggah ke GitHub)
-/database/data/register_anonim.csv
+/database/data/

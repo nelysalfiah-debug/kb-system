@@ -10,8 +10,7 @@ use App\Models\Kunjungan;
  * melatih Naive Bayes, lalu memprediksi risiko keterlambatan untuk jadwal yang masih menunggu.
  *
  * Fitur diambil dari kunjungan yang MENGHASILKAN jadwal (kunjungan asal):
- *   jenis KB, wilayah, kunjungan ke berapa, berat badan, tekanan darah atas,
- *   dan apakah kunjungan asal itu sendiri datang terlambat.
+ *   jenis KB, kunjungan ke berapa, dan apakah kunjungan asal itu sendiri datang terlambat.
  * Label: terlambat = datang lebih dari 7 hari setelah tanggal jadwal.
  */
 class PrediksiKeterlambatan
@@ -21,10 +20,7 @@ class PrediksiKeterlambatan
 
     public const LABEL_FITUR = [
         'jenis' => 'Jenis KB',
-        'wilayah' => 'Wilayah',
         'kunj' => 'Kunjungan ke',
-        'bb' => 'Berat badan (kg)',
-        'td' => 'Tekanan darah atas',
         'prev_late' => 'Kunjungan ini datang terlambat',
     ];
 
@@ -131,10 +127,7 @@ class PrediksiKeterlambatan
 
         return [
             'jenis' => $metode,
-            'wilayah' => self::kelompokWilayah($asal->peserta?->wilayah),
             'kunj' => self::binKunjungan($urutan),
-            'bb' => self::binBb($asal->bb),
-            'td' => self::binTd($asal->td_sistolik),
             'prev_late' => $terlambat ? '1' : '0',
         ];
     }

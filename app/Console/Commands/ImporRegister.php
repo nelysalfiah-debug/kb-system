@@ -58,11 +58,16 @@ class ImporRegister extends Command
                 $peserta = Peserta::firstOrCreate(
                     ['kode_peserta' => $r['kode_peserta']],
                     [
-                        'nama' => 'Peserta '.$r['kode_peserta'],
+                        'nama' => ($r['nama'] ?? '') ?: 'Peserta '.$r['kode_peserta'],
                         'alamat' => ucwords($r['wilayah'] ?: 'lainnya'),
                         'wilayah' => $r['wilayah'] ?: null,
                     ]
                 );
+
+                // Ganti nama sementara dengan nama asli bila CSV memilikinya; nama yang sudah diisi tidak ditimpa.
+                if (($r['nama'] ?? '') !== '' && $peserta->nama === 'Peserta '.$r['kode_peserta']) {
+                    $peserta->update(['nama' => $r['nama']]);
+                }
 
                 if ($peserta->wasRecentlyCreated) {
                     $pesertaBaru++;

@@ -36,10 +36,7 @@ d["prev_late"] = (d["selisih_sebelumnya"] > BATAS_TERLAMBAT).fillna(False).astyp
 
 fitur = pd.DataFrame({
     "jenis": d["metode"],
-    "wilayah": d["wilayah"],
     "kunj": pd.cut(d["kunj"], [0, 1, 2, 99], labels=["1", "2", "3+"]).astype(str),
-    "bb": pd.cut(d["bb"], [0, 50, 60, 999], labels=["<=50", "51-60", ">60"]).astype(object).fillna("kosong").astype(str),
-    "td": pd.cut(d["sistolik"], [0, 119, 139, 999], labels=["normal", "pra", "tinggi"]).astype(object).fillna("kosong").astype(str),
     "prev_late": d["prev_late"].astype(str),
 })
 X = fitur.apply(lambda s: s.astype("category").cat.codes).values
