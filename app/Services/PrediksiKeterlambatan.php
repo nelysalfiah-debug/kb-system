@@ -12,6 +12,9 @@ use App\Models\Kunjungan;
  * Fitur diambil dari kunjungan yang MENGHASILKAN jadwal (kunjungan asal):
  *   jenis KB, kunjungan ke berapa, dan apakah kunjungan asal itu sendiri datang terlambat.
  * Label: terlambat = datang lebih dari 7 hari setelah tanggal jadwal.
+ *
+ * Catatan: panggil PrediksiKeterlambatan::reset() setelah kunjungan/jadwal berubah
+ * (mis. di KunjunganObserver atau JadwalKontrolObserver) agar model tidak stale.
  */
 class PrediksiKeterlambatan
 {
@@ -45,23 +48,6 @@ class PrediksiKeterlambatan
 
     // ---------- pengelompokan fitur (fungsi murni, mudah diuji) ----------
 
-    public static function kelompokWilayah(?string $wilayah): string
-    {
-        $w = mb_strtolower(trim((string) $wilayah));
-
-        if ($w === '') {
-            return 'lainnya';
-        }
-        if (str_contains($w, 'tanjung') || str_contains($w, 'tj')) {
-            return 'tanjung raya';
-        }
-        if (str_contains($w, 'batin')) {
-            return 'batin lalang';
-        }
-
-        return 'lainnya';
-    }
-
     public static function binKunjungan(int $urutan): string
     {
         return match (true) {
@@ -71,39 +57,13 @@ class PrediksiKeterlambatan
         };
     }
 
-    public static function binBb(null|int|float|string $bb): string
-    {
-        if ($bb === null || $bb === '') {
-            return 'kosong';
-        }
-
-        $nilai = (float) $bb;
-
-        return match (true) {
-            $nilai <= 50 => '<=50',
-            $nilai <= 60 => '51-60',
-            default => '>60',
-        };
-    }
-
-    public static function binTd(null|int|float|string $sistolik): string
-    {
-        if ($sistolik === null || $sistolik === '') {
-            return 'kosong';
-        }
-
-        $nilai = (float) $sistolik;
-
-        return match (true) {
-            $nilai <= 119 => 'normal',
-            $nilai <= 139 => 'pra',
-            default => 'tinggi',
-        };
-    }
-
     // ---------- pembentukan fitur dari database ----------
 
-    /** @return array<string,string>|null null jika kunjungan tidak punya metode KB */
+    /**
+     * Fitur untuk satu kunjungan asal. Dipakai untuk prediksi satu jadwal.
+     *
+     * @return array<string,string>|null null jika kunjungan tidak punya metode KB
+     */
     public function fiturDari(Kunjungan $asal): ?array
     {
         $metode = $asal->metode?->nama;
@@ -132,19 +92,95 @@ class PrediksiKeterlambatan
         ];
     }
 
+    /**
+     * Hitung fitur untuk banyak kunjungan asal sekaligus.
+     * Menggantikan N+1 (2 query per kunjungan) menjadi 3 query total.
+     *
+     * @param  list<int>  $asalIds
+     * @return array<int, array<string,string>|null>  map id kunjungan asal => fitur
+     */
+    private function precomputeFitur(array $asalIds): array
+    {
+        if ($asalIds === []) {
+            return [];
+        }
+
+        $asals = Kunjungan::with('metode')
+            ->whereIn('id', $asalIds)
+            ->get()
+            ->keyBy('id');
+
+        if ($asals->isEmpty()) {
+            return [];
+        }
+
+        $pesertaIds = $asals->pluck('peserta_id')->unique()->values()->all();
+
+        // Urutan kunjungan per peserta (tanggal lalu id), sesuai logika fiturDari().
+        $semuaKunjungan = Kunjungan::whereIn('peserta_id', $pesertaIds)
+            ->orderBy('tanggal_kunjungan')
+            ->orderBy('id')
+            ->get(['id', 'peserta_id'])
+            ->groupBy('peserta_id');
+
+        $urutan = [];
+        foreach ($pesertaIds as $pid) {
+            $no = 0;
+            foreach ($semuaKunjungan->get($pid, collect()) as $k) {
+                $urutan[$k->id] = ++$no;
+            }
+        }
+
+        // prev_late: kunjungan yang memenuhi jadwal terlambat.
+        $terlambatSet = JadwalKontrol::whereIn('kunjungan_realisasi_id', $asalIds)
+            ->where('status', JadwalKontrol::STATUS_TERLAMBAT)
+            ->pluck('kunjungan_realisasi_id')
+            ->flip()
+            ->all();
+
+        $hasil = [];
+        foreach ($asalIds as $id) {
+            $asal = $asals->get($id);
+
+            if (! $asal || ! $asal->metode) {
+                $hasil[$id] = null;
+
+                continue;
+            }
+
+            $hasil[$id] = [
+                'jenis' => $asal->metode->nama,
+                'kunj' => self::binKunjungan($urutan[$id] ?? 0),
+                'prev_late' => isset($terlambatSet[$id]) ? '1' : '0',
+            ];
+        }
+
+        return $hasil;
+    }
+
     /** @return array{0:list<array<string,string>>,1:list<int>} */
     public function dataLatih(): array
     {
         $sampel = [];
         $label = [];
 
-        $jadwal = JadwalKontrol::with(['kunjunganAsal.metode', 'kunjunganAsal.peserta'])
-            ->whereIn('status', [JadwalKontrol::STATUS_DATANG, JadwalKontrol::STATUS_TERLAMBAT])
+        $jadwal = JadwalKontrol::whereIn('status', [
+            JadwalKontrol::STATUS_DATANG,
+            JadwalKontrol::STATUS_TERLAMBAT,
+        ])
+            ->whereNotNull('kunjungan_realisasi_id')
             ->get();
 
+        $asalIds = $jadwal->pluck('kunjungan_asal_id')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $fiturMap = $this->precomputeFitur($asalIds);
+
         foreach ($jadwal as $j) {
-            $asal = $j->kunjunganAsal;
-            $fitur = $asal ? $this->fiturDari($asal) : null;
+            $fitur = $fiturMap[$j->kunjungan_asal_id] ?? null;
 
             if ($fitur === null) {
                 continue;
@@ -237,13 +273,28 @@ class PrediksiKeterlambatan
             return [];
         }
 
-        $hasil = [];
-        $menunggu = JadwalKontrol::with(['kunjunganAsal.metode', 'kunjunganAsal.peserta'])
-            ->where('status', JadwalKontrol::STATUS_MENUNGGU)->get();
+        $menunggu = JadwalKontrol::where('status', JadwalKontrol::STATUS_MENUNGGU)->get();
 
+        $asalIds = $menunggu->pluck('kunjungan_asal_id')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $fiturMap = $this->precomputeFitur($asalIds);
+        $ambang = $this->model->proporsiTerlambat();
+
+        $hasil = [];
         foreach ($menunggu as $j) {
-            $p = $this->prediksi($j);
-            if ($p !== null && $p['berisiko']) {
+            $fitur = $fiturMap[$j->kunjungan_asal_id] ?? null;
+
+            if ($fitur === null) {
+                continue;
+            }
+
+            $peluang = $this->model->jelaskan($fitur)['peluang'][1];
+
+            if ($peluang >= $ambang) {
                 $hasil[] = $j->id;
             }
         }
